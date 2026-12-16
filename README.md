@@ -1,76 +1,147 @@
-# Q-SYS UK Development Summit 2024 - HTML5 Showcase
+# Q-SYS HTML5 Showcase
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.1.4.
+A touch panel interface for a Q-SYS meeting room, built with Angular and shown at the Q-SYS UK Dev Summit 2024. It runs in a web browser and talks directly to a Q-SYS Core using the official [`@q-sys/qrwc`](https://www.npmjs.com/package/@q-sys/qrwc) library.
 
-## Core address and access key
+Use it as a working demo, or as a starting point for your own Q-SYS web interface. The matching Q-SYS Designer file is included.
 
-Copy the template, then set your Core's address and access key in `environment.ts`:
+## Preview
+
+![Lighting page with the room controls menu open](docs/images/menu.png)
+
+| Camera | Graphic EQ |
+| --- | --- |
+| ![Camera page with preview, presets and privacy controls](docs/images/camera.png) | ![Graphic EQ page with response curve and band sliders](docs/images/graphic-eq.png) |
+| **Parametric EQ** | **Responsalyzer** |
+| ![Parametric EQ page with seven adjustable bands](docs/images/parametric-eq.png) | ![Responsalyzer page with live measurement graph](docs/images/responsalyzer.png) |
+
+*Screenshots use simulated values. With a camera connected, the Camera page shows its preview image instead of "Offline".*
+
+## What it controls
+
+- **Camera:** pan, tilt, zoom, presets, auto framing and privacy
+- **Lighting:** four levels and four presets
+- **Audio:** program volume and mute, graphic EQ, parametric EQ and Responsalyzer
+- **Displays:** video playback
+- **Climate & Shades:** an animated window blind
+
+## Getting started
+
+### You will need
+
+- [Node.js](https://nodejs.org/) 22.22.3 or later in the 22.x series, 24.15 or later in the 24.x series, or 26 and above
+- [Git](https://git-scm.com/)
+- A Q-SYS Core that your computer can reach over the network
+- Q-SYS Designer to load the design. The included file was saved in version 10.5.2
+
+No Core to hand? You can still run the app and look around, but the controls won't respond.
+
+### 1. Load the Q-SYS design
+
+Open [`Dev Summit 2024.qsys`](<q-sys _design_files/Dev Summit 2024.qsys>) in Q-SYS Designer, change the Core to match yours, then save it to the Core and run it.
+
+### 2. Download the project
+
+```bash
+git clone https://github.com/ColinHasted/Q-SYS-UK-Dev-Summit-2024_HTML5-Showcase.git
+cd Q-SYS-UK-Dev-Summit-2024_HTML5-Showcase
+npm ci
+```
+
+### 3. Add your Core's details
+
+Make a copy of `src/environments/environment.example.ts` named `environment.ts` in the same folder:
 
 ```bash
 cp src/environments/environment.example.ts src/environments/environment.ts
 ```
 
-The app does not build without this file. It is git-ignored, so your settings stay on your machine.
+Then edit `environment.ts`:
 
-- `qsys.host`: Core IP or hostname. Uses `ws://` unless you include `wss://`, which needs a certificate the browser trusts.
-- `qsys.apiKey`: QRC access key. Leave empty if the Core has no access control.
-
-> **The access key is not secret from users of the app.** It is compiled into the JavaScript bundle, so anyone who can load the built app can read it. Over `ws://` it also crosses the network unencrypted. Host the app on a trusted network only, and don't publish `dist/`.
-
-You can override the address with `?host=192.168.1.50` in the URL. The access key is only sent to the host set in `environment.ts`, so this works for other Cores only if they have no access control.
-
-## Development server
-
-To start a local development server, run:
-
-```bash
-ng serve
+```ts
+export const environment = {
+  qsys: {
+    host: '192.168.1.100', // your Core's IP address or hostname
+    apiKey: '',            // QRC access key, or empty if access control is off
+  },
+};
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+The app won't build without this file. Git ignores it, so your details won't be committed.
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+### 4. Start the app
 
 ```bash
-ng generate component component-name
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Open <http://localhost:4200>. Tap the menu button at the bottom left to move between pages.
+
+## Connection options
+
+Add these to the address to change settings without editing any files:
+
+| Option | Example | What it does |
+| --- | --- | --- |
+| `host` | `?host=192.168.1.50` | Connects to a different Core |
+| `poll` | `?poll=350` | Sets how often to check for updates, in milliseconds (default 200) |
+
+Combine them with `&`, for example `http://localhost:4200/?host=192.168.1.50&poll=350`.
+
+The access key is only ever sent to the host set in `environment.ts`, so `?host=` works for other Cores only if they have access control turned off.
+
+## Hosting it
 
 ```bash
-ng generate --help
+npm run build
 ```
 
-## Building
+This creates a static site in `dist/q-sys-teams-example/browser`, which you can copy to any web server.
 
-To build the project run:
+> [!WARNING]
+> Your access key is built into the site's JavaScript, so anyone who can open the app can read it. By default the connection to the Core is also unencrypted. Only host the app on a network you trust, and don't share the `dist` folder.
 
-```bash
-ng build
+Serve the site over `http://`. Browsers block pages loaded over `https://` from using the default `ws://` connection. To use `https://`, install a certificate that your browsers trust on the Core and set `host` to `wss://your-core-hostname`.
+
+## Using your own design
+
+The app finds components by name, so your design needs the same component names as the included file. To use different names, change them in the page components under `src/app/teams/components`.
+
+Each component must also be accessible to external control: set its **Code Access** property to **External** or **All** in Q-SYS Designer.
+
+To connect a new control, use `bindControl` inside an Angular component:
+
+```ts
+private readonly qrwc = inject(QrwcAngularService);
+
+readonly mute = this.qrwc.bindControl('ProgramVolume', 'mute', false);
+
+toggleMute() {
+  this.mute.setValue(!this.mute());
+}
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+`mute()` is an Angular signal, so the page updates whenever the value changes on the Core.
 
-## Running unit tests
+### Where things are
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+| Folder | Contents |
+| --- | --- |
+| `src/app/teams` | The main screen and its pages |
+| `src/qrwc` | The connection to the Core, plus wrappers for common Q-SYS components |
+| `src/environments` | Your Core's address and access key |
+| `q-sys _design_files` | The Q-SYS Designer file |
 
-```bash
-ng test
-```
+## Troubleshooting
 
-## Running end-to-end tests
+**The build says it can't find `environments/environment`.**
+You haven't created `environment.ts` yet. See [step 3](#3-add-your-cores-details).
 
-For end-to-end (e2e) testing, run:
+**The app loads but nothing responds.**
+Open the browser console (F12) and look for messages starting with `QRWC`. Check that the Core's address and access key are right, that the design is running, and that your computer can reach the Core.
 
-```bash
-ng e2e
-```
+**Only some controls work.**
+Check that the component's name matches the one in the app and that its Code Access is set to External or All.
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+## License
 
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Released under the [MIT License](LICENSE). Q-SYS names and logos belong to their respective owners.
